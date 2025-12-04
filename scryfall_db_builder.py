@@ -81,10 +81,65 @@ set_df.to_sql('SETS', conn, if_exists='replace', index=False)
 print("Creating CARDS table")
 cards_df.to_sql('CARDS', conn, if_exists='replace', index=False)
 
+# Create statement for deck table
 print("Creating CARDS table")
-conn.execute()
+conn.execute('''
+    CREATE TABLE IF NOT EXISTS decks (
+    deck_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    deck_name TEXT NOT NULL,
+    format TEXT NOT NULL,
+    description TEXT NOT NULL,
+    date_created TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+''')
+# Create statement for deck_cards table (join table).
+print("Creating DECK_CARDS table")
+conn.execute('''
+    CREATE TABLE IF NOT EXISTS deck_cards (
+    deck_id INTEGER NOT NULL,
+    card_id TEXT NOT NULL,
+    quantity INTEGER DEFAULT 1,
+    PRIMARY KEY (deck_id, card_id),
+    FOREIGN KEY (deck_id) REFERENCES decks(deck_id),
+    FOREIGN KEY (card_id) REFERENCES cards(card_id)
+    )
+''')
+
+# Create statement for collection table.
+# Empty to begin with. No collections to start with.
+print("Creating COLLECTION table")
+conn.execute('''
+    CREATE TABLE IF NOT EXISTS collections (
+        collection_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        creator_name TEXT NOT NULL,
+        date_created TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+''')
+
+# creating COLLECTION_CARDS table (join table).
+print("Creating COLLECTION_CARDS table")
+conn.execute('''
+             CREATE TABLE IF NOT EXISTS collection_cards
+             (
+                 collection_id INTEGER NOT NULL,
+                 card_id       TEXT    NOT NULL,
+                 quantity      INTEGER DEFAULT 1,
+                 PRIMARY KEY (collection_id, card_id),
+                 FOREIGN KEY (collection_id) REFERENCES collections (collection_id),
+                 FOREIGN KEY (card_id) REFERENCES cards (card_id)
+             )
+             ''')
+
+conn.commit()
+
+print(f"\nDatabase created successfully at: {db_path}")
+print(f"Total cards: {len(cards_df)}")
+print(f"Total sets: {len(set_df)}")
 
 
+print("Database tables:")
+tables = pd.read_sql_query("SELECT name FROM sqlite_master WHERE type='table'", conn)
+print(tables)
 
 conn.close()
 
