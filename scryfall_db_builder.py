@@ -16,7 +16,7 @@ for item in data_json['data']:
 
 download_url = default_cards['download_uri']
 print(f"Downloading card data from: {download_url}")
-print("This may take a little while...")
+print("This may take a minute.")
 
 cards_response = requests.get(download_url)
 all_cards = cards_response.json()
@@ -24,17 +24,20 @@ print(f"Found {len(all_cards)} cards")
 
 print("Parsing card data")
 
+# get card info ready to be inserted into tables
 card_data = []
+# Dict to store sets. Must be unique
+set_data = {}
 
 for card in all_cards:
     if 'image_uris' not in card:
         continue
 
     card_info = {
-        'id': card['id'],
+         'card_id': card['id'],
         'name': card['name'],
         'mana_cost': card.get('mana_cost', ''),
-        'cmc': card.get('cmc', 0),  # converted mana cost
+        'cmc': card.get('cmc', 0),
         'type_line': card['type_line'],
         'oracle_text': card.get('oracle_text', ''),
         'power': card.get('power'),
@@ -43,39 +46,44 @@ for card in all_cards:
         'color_identity': ','.join(card.get('color_identity', [])),
         'rarity': card['rarity'],
         'set_code': card['set'],
-        'set_name': card['set_name'],
-        'collector_number': card['collector_number'],
-        'artist': card.get('artist', ''),
-        'price_usd': card.get('prices', {}).get('usd'),
-        'image_small': card['image_uris']['small'],
-        'image_normal': card['image_uris']['normal'],
-        'image_large': card['image_uris']['large'],
-        'scryfall_uri': card['scryfall_uri']
+        'image_url': card['image_uris']['normal']
     }
 
     card_data.append(card_info)
 
-print(f"Got {len(card_data)} cards with images (hopefully)")
+    # get together set data
+    set_code = card['set']
+    if set_code not in set_data:
+        set_data[set_code] = {
+            'set_code': set_code,
+            'set_name': card['set_name'],
+            'set_type': card['set_type'],
+            'release_date': card['released_at']
+        }
+
+print(f"Got {len(card_data)} cards with images (hopefully) and {len(set_data)} unique sets.")
 
 
-df = pd.DataFrame(card_data)
 
-print("Moving data to SQLite database")
+cards_df = pd.DataFrame(card_data)
+set_df = pd.DataFrame(list(set_data.values()))
+
+print("Moving data to tables in SQLite database")
 
 db_path = "./mtg_cards.db"
 
 conn = sqlite3.connect(db_path)
 
-df.to_sql('mtg_cards', conn, if_exists='replace', index=False)
-conn.commit()
+# conn.execute('''PRAGMA foreign_keys = ON''')
+print("Creating SETS table")
+set_df.to_sql('SETS', conn, if_exists='replace', index=False)
 
-print(f"\nDatabase created successfully at: {db_path}")
-print(f"Total cards in database: {len(df)}")
+print("Creating CARDS table")
+cards_df.to_sql('CARDS', conn, if_exists='replace', index=False)
 
-print("\nVerifying database contents...")
-query_df = pd.read_sql("SELECT name, mana_cost, type_line, image_normal FROM mtg_cards LIMIT 5", conn)
-print("\nSample cards:")
-print(query_df)
+print("Creating CARDS table")
+conn.execute()
+
 
 
 conn.close()
