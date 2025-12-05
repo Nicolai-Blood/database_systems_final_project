@@ -36,3 +36,40 @@ def card_search():
         card_type = input("Enter card type (creature, land, artifact, planeswalker, etc): ").strip()
         query = f"SELECT card_id, name, mana_cost, type_line, colors FROM cards WHERE type_line LIKE '%{card_type}%' limit 20"
         search_result_df = pd.read_sql(query, conn)
+    elif search_input == '4':
+        query = "SELECT card_id, name, mana_cost, type_line, colors FROM cards limit 50"
+        search_result_df = pd.read_sql(query, conn)
+    else:
+        print("Invalid input. Enter a valid option:")
+        conn.close()
+        return
+
+    if search_result_df.empty:
+        print("No cards found!")
+    else:
+        print(f"\nFound {len(search_result_df)} cards:")
+        print(search_result_df.to_string(index=False))
+    conn.close()
+
+
+def view_decks():
+    print("Viewing all decks")
+    conn = get_db_connection()
+
+    query = """
+            SELECT deck_id, deck_name, format, description, count(deck_cards.card_id)
+            FROM decks
+                     LEFT JOIN deck_cards ON decks.deck_id = deck_cards.deck_id
+            GROUP BY decks.deck_id;
+            """
+
+    decks_df = pd.read_sql(query, conn)
+
+    if decks_df.empty:
+        print("No decks found! Create a deck first to view it here.")
+    else:
+        print(decks_df.to_string(index=False))
+
+    conn.close()
+
+
