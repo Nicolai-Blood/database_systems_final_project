@@ -75,14 +75,43 @@ db_path = "./mtg_cards.db"
 conn = sqlite3.connect(db_path)
 
 # conn.execute('''PRAGMA foreign_keys = ON''')
+# Create SETS table
 print("Creating SETS table")
-set_df.to_sql('SETS', conn, if_exists='replace', index=False)
+conn.execute('''
+    CREATE TABLE IF NOT EXISTS sets (
+        set_code TEXT PRIMARY KEY,
+        set_name TEXT,
+        set_type TEXT,
+        release_date TEXT
+    )
+''')
+print("Creating SETS table")
+set_df.to_sql('sets', conn, if_exists='append', index=False)
 
+# Create CARDS table
 print("Creating CARDS table")
-cards_df.to_sql('CARDS', conn, if_exists='replace', index=False)
+conn.execute('''
+    CREATE TABLE IF NOT EXISTS cards (
+        card_id TEXT PRIMARY KEY,
+        name TEXT,
+        mana_cost TEXT,
+        cmc REAL,
+        type_line TEXT,
+        oracle_text TEXT,
+        power TEXT,
+        toughness TEXT,
+        colors TEXT,
+        color_identity TEXT,
+        rarity TEXT,
+        set_code TEXT,
+        image_url TEXT,
+        FOREIGN KEY (set_code) REFERENCES sets(set_code)
+    )
+''')
+cards_df.to_sql('cards', conn, if_exists='append', index=False)
 
 # Create statement for deck table
-print("Creating CARDS table")
+print("Creating DECKS table")
 conn.execute('''
     CREATE TABLE IF NOT EXISTS decks (
     deck_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -93,6 +122,7 @@ conn.execute('''
     )
 ''')
 # Create statement for deck_cards table (join table).
+# Needed to add ON DELETE CASCADE to foreign keys or the delete operations kept failing.
 print("Creating DECK_CARDS table")
 conn.execute('''
     CREATE TABLE IF NOT EXISTS deck_cards (
@@ -100,8 +130,8 @@ conn.execute('''
     card_id TEXT NOT NULL,
     quantity INTEGER DEFAULT 1,
     PRIMARY KEY (deck_id, card_id),
-    FOREIGN KEY (deck_id) REFERENCES decks(deck_id),
-    FOREIGN KEY (card_id) REFERENCES cards(card_id)
+    FOREIGN KEY (deck_id) REFERENCES decks(deck_id) ON DELETE CASCADE,
+    FOREIGN KEY (card_id) REFERENCES cards(card_id) ON DELETE CASCADE
     )
 ''')
 
@@ -117,6 +147,7 @@ conn.execute('''
 ''')
 
 # creating COLLECTION_CARDS table (join table).
+# Same as above needed to add ON DELETE CASCADE to foreign keys or the delete operations kept failing.
 print("Creating COLLECTION_CARDS table")
 conn.execute('''
              CREATE TABLE IF NOT EXISTS collection_cards
@@ -125,8 +156,8 @@ conn.execute('''
                  card_id       TEXT    NOT NULL,
                  quantity      INTEGER DEFAULT 1,
                  PRIMARY KEY (collection_id, card_id),
-                 FOREIGN KEY (collection_id) REFERENCES collections (collection_id),
-                 FOREIGN KEY (card_id) REFERENCES cards (card_id)
+                 FOREIGN KEY (collection_id) REFERENCES collections (collection_id) ON DELETE CASCADE,
+                 FOREIGN KEY (card_id) REFERENCES cards (card_id) ON DELETE CASCADE
              )
              ''')
 
